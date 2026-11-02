@@ -1,0 +1,6 @@
+case,kind,format,status,expected,accuracy,proposals,review,attempts,input_tokens,output_tokens,cost_usd,latency_ms
+1,normal,xlsx,ok,ok,1.0,7,1,1,2677,860,0.027908,7034
+2,normal,pdf,ok,ok,1.0,5,2,1,4091,657,0.029504,5609
+3,normal,image,ok,ok,1.0,4,1,1,2878,510,0.021712,3954
+4,confusing,text,needs_clarification,needs_clarification,1.0,0,0,1,2332,241,0.014148,3001
+5,off_topic,image,out_of_scope,out_of_scope,1.0,0,0,1,2732,149,0.013908,2001
