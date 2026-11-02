@@ -1,0 +1,27 @@
+product_id;name;current_cost;current_price
+P001;Alfajor Guaymallén negro;350;510
+P002;Alfajor Guaymallén blanco;350;510
+P003;Alfajor Jorgito chocolate;600;870
+P004;Alfajor Terrabusi triple;900;1310
+P005;Chocolate Arcor con leche 25 g;700;1020
+P006;Turrón Arcor 25 g;300;440
+P007;Bon o Bon leche;380;560
+P008;Chicle Beldent menta;500;730
+P009;Barra de cereal Mix;450;660
+P010;Galletitas Oreo 118 g;1400;2030
+P011;Galletitas Terrabusi Variedad 400 g;2600;3770
+P012;Galletitas Criollitas;1500;2180
+P013;Papas Lay's clásicas 40 g;1300;1890
+P014;Palitos salados 50 g;600;870
+P015;Coca-Cola 500 ml;1300;1890
+P016;Sprite 500 ml;1250;1820
+P017;Agua Villavicencio sin gas 500 ml;800;1160
+P018;Jugo Cepita naranja 200 ml;650;950
+P019;Levité pomelo 500 ml;1000;1450
+P020;Gatorade manzana 500 ml;1600;2320
+P021;Medialuna;250;370
+P022;Factura surtida;280;410
+P023;Sándwich de miga jamón y queso;700;1020
+P024;Budín individual;900;1310
+P025;Chipá 100 g;600;870
+P026;Yogur bebible frutilla 200 ml;700;1020

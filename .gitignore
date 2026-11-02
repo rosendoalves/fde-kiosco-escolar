@@ -1,0 +1,7 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+# Listas y catálogos reales del negocio: nunca al repo (solo data/sample, que es ficticio)
+data/real/

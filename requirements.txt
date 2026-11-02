@@ -1,0 +1,7 @@
+anthropic>=2.3,<3
+pydantic>=2.7,<3
+python-dotenv>=1.0
+openpyxl>=3.1
+# solo para regenerar los datos de ejemplo (scripts/make_sample_data.py)
+pillow>=10
+reportlab>=4

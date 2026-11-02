@@ -1,0 +1,8 @@
+Pedido de la dueña: $query
+Proveedor informado: $supplier
+Formato de la lista: $list_format
+
+CATÁLOGO DEL KIOSCO (product_id | nombre | costo unitario actual en ARS):
+$catalog
+
+La lista del proveedor va adjunta en este mensaje.
