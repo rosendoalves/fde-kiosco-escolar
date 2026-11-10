@@ -1,0 +1,7 @@
+Consulta: $query
+
+Quién consulta: rol $role.
+Proveedor en contexto: $supplier.
+
+Fragmentos recuperados de la base de conocimiento del negocio (ya filtrados por los permisos del rol y por el proveedor en contexto):
+$fragments

@@ -1,0 +1,12 @@
+[
+  {"user": "mabel", "supplier": "bebidas_sur", "query": "BS-052", "expected_document": "bebidas_sur_conditions",
+   "why": "código de artículo del proveedor: el embedding no distingue un código alfanumérico corto"},
+  {"user": "mabel", "supplier": "bebidas_sur", "query": "Carla Juárez", "expected_document": "bebidas_sur_conditions",
+   "why": "nombre exacto de la preventista, que aparece una sola vez en los documentos"},
+  {"user": "ignacio", "supplier": null, "query": "P019", "expected_document": "sale_price_list",
+   "why": "código interno de producto: la vectorial pone primero la tabla de rotación"},
+  {"user": "ignacio", "supplier": null, "query": "¿Qué es el P025?", "expected_document": "sale_price_list",
+   "why": "código de producto dentro de una pregunta corta"},
+  {"user": "ignacio", "supplier": null, "query": "cofia", "expected_document": "school_buffet_rules",
+   "why": "palabra exacta y poco frecuente del reglamento de higiene"}
+]

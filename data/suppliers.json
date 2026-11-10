@@ -1,0 +1,5 @@
+[
+  {"slug": "golosinas_norte", "name": "Golosinas del Norte", "list": "data/sample/lists/golosinas_norte_2026-11.xlsx", "format": "xlsx"},
+  {"slug": "bebidas_sur", "name": "Bebidas del Sur", "list": "data/sample/lists/bebidas_sur_2026-11.pdf", "format": "pdf"},
+  {"slug": "panificadora_la_espiga", "name": "Panificadora La Espiga", "list": "data/sample/lists/panificadora_2026-11.png", "format": "image"}
+]
