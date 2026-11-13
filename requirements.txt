@@ -5,3 +5,6 @@ openpyxl>=3.1
 # solo para regenerar los datos de ejemplo (scripts/make_sample_data.py)
 pillow>=10
 reportlab>=4
+# PE3: RAG (base vectorial local y BM25)
+chromadb>=1.0,<2
+rank-bm25>=0.2.2
