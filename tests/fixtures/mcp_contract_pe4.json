@@ -1,0 +1,226 @@
+[
+  {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true
+    },
+    "description": "Consulta productos del kiosco: stock actual, stock mínimo y objetivo, venta semanal y precio de venta.\n\nUsala para preguntas como \"¿cuántas Coca quedan?\", \"¿a cuánto vendemos X?\" o \"¿qué está por debajo del\nmínimo?\". Para la dueña también devuelve costo y margen; para el vendedor esos campos no vienen.\nNo modifica nada.\n",
+    "input_schema": {
+      "properties": {
+        "query": {
+          "default": "",
+          "description": "Texto a buscar en el nombre (ej. 'coca', 'alfajor jorgito') o un código exacto (ej. 'P015'). Vacío = todos.",
+          "maxLength": 80,
+          "title": "Query",
+          "type": "string"
+        },
+        "supplier": {
+          "anyOf": [
+            {
+              "enum": [
+                "golosinas_norte",
+                "bebidas_sur",
+                "panificadora_la_espiga"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "default": "",
+          "description": "Filtrar por proveedor. Vacío = todos.",
+          "title": "Supplier"
+        },
+        "user_id": {
+          "description": "Lo completa el agente: usuario de la sesión.",
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "title": "get_productsArguments",
+      "type": "object"
+    },
+    "name": "get_products"
+  },
+  {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true
+    },
+    "description": "Calcula el pedido de reposición sugerido para UN proveedor.\n\nPara cada producto: bultos a pedir = (stock objetivo - stock contado) redondeado hacia arriba a bultos\nenteros. Avisa si el pedido no llega al mínimo del proveedor. Usala antes de crear una orden de compra\npara tener las cantidades. No modifica nada.\n",
+    "input_schema": {
+      "properties": {
+        "supplier": {
+          "enum": [
+            "golosinas_norte",
+            "bebidas_sur",
+            "panificadora_la_espiga"
+          ],
+          "title": "Supplier",
+          "type": "string"
+        },
+        "user_id": {
+          "description": "Lo completa el agente: usuario de la sesión.",
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "supplier"
+      ],
+      "title": "get_restock_suggestionArguments",
+      "type": "object"
+    },
+    "name": "get_restock_suggestion"
+  },
+  {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false
+    },
+    "description": "ACCIÓN DE ESCRITURA: cambia el precio de venta de un producto en el sistema del kiosco.\n\nEl agente pausa y pide la aprobación de la dueña antes de ejecutarla. Rechaza precios que no cubren el\ncosto o cambios de más del 50 % en una sola operación.\n",
+    "input_schema": {
+      "properties": {
+        "approved_by": {
+          "default": "",
+          "description": "Lo completa el agente después de la aprobación humana.",
+          "title": "Approved By",
+          "type": "string"
+        },
+        "new_price": {
+          "description": "Precio de venta nuevo en pesos.",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "New Price",
+          "type": "number"
+        },
+        "product_id": {
+          "description": "Código del producto, ej. P015.",
+          "pattern": "^P\\d{3}$",
+          "title": "Product Id",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Motivo del cambio, en una frase.",
+          "maxLength": 200,
+          "minLength": 5,
+          "title": "Reason",
+          "type": "string"
+        },
+        "user_id": {
+          "description": "Lo completa el agente: usuario de la sesión.",
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "product_id",
+        "new_price",
+        "reason"
+      ],
+      "title": "update_sale_priceArguments",
+      "type": "object"
+    },
+    "name": "update_sale_price"
+  },
+  {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false
+    },
+    "description": "ACCIÓN DE ESCRITURA: registra una orden de compra a un proveedor con los bultos de cada producto.\n\nEl agente pausa y pide la aprobación de la dueña antes de ejecutarla. Todos los productos tienen que ser\nde ese proveedor. Devuelve el número de orden y avisa si no llega al pedido mínimo.\n",
+    "input_schema": {
+      "$defs": {
+        "OrderItem": {
+          "properties": {
+            "bulks": {
+              "description": "Cantidad de bultos (cajas o packs), no de unidades.",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Bulks",
+              "type": "integer"
+            },
+            "product_id": {
+              "description": "Código del producto, ej. P015.",
+              "pattern": "^P\\d{3}$",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "product_id",
+            "bulks"
+          ],
+          "title": "OrderItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "approved_by": {
+          "default": "",
+          "description": "Lo completa el agente después de la aprobación humana.",
+          "title": "Approved By",
+          "type": "string"
+        },
+        "items": {
+          "description": "Productos del proveedor y bultos a pedir de cada uno.",
+          "items": {
+            "$ref": "#/$defs/OrderItem"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "description": "Comentario para el proveedor (opcional).",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "supplier": {
+          "enum": [
+            "golosinas_norte",
+            "bebidas_sur",
+            "panificadora_la_espiga"
+          ],
+          "title": "Supplier",
+          "type": "string"
+        },
+        "user_id": {
+          "description": "Lo completa el agente: usuario de la sesión.",
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "supplier",
+        "items"
+      ],
+      "title": "create_purchase_orderArguments",
+      "type": "object"
+    },
+    "name": "create_purchase_order"
+  }
+]

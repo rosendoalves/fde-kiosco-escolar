@@ -1,5 +1,6 @@
 """Pruebas offline del agente (PE4): un cliente falso hace de modelo, el servidor MCP corre en memoria y la base
-SQLite y el checkpointer van a una carpeta temporal. No hace falta API key.
+SQLite y el checkpointer van a una carpeta temporal. Desde la PE5 el servidor MCP pasa por la API legacy (FastAPI en
+memoria) y el adaptador. No hace falta API key.
 
     python -m unittest tests.test_agent -v
 """
@@ -15,7 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import agent  # noqa: E402
 import kiosk_db  # noqa: E402
+import legacy_adapter  # noqa: E402
+import legacy_api  # noqa: E402
 import mcp_server  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 
 class Block(dict):
@@ -56,9 +60,12 @@ class AgentTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         kiosk_db.DB_PATH = Path(self.tmp.name) / "kiosk.db"
         kiosk_db.reset(kiosk_db.DB_PATH)
+        # PE5: el servidor MCP llega a la base por la API legacy (en memoria, con OAuth2 y datos sucios)
+        legacy_adapter.set_adapter(legacy_adapter.LegacyAdapter(http=TestClient(legacy_api.app), backoff_s=0))
         self.ckpt = agent.open_checkpointer(Path(self.tmp.name) / "ckpt.sqlite")
 
     def tearDown(self):
+        legacy_adapter.set_adapter(None)
         self.ckpt.conn.close()
         self.tmp.cleanup()
 

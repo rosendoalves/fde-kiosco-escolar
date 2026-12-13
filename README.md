@@ -1,6 +1,6 @@
 # fde-kiosco-escolar
 
-Motor LLM del proyecto **Kiosco y buffet escolar** (Coderhouse, Forward Deployed Engineer): motor base con validación estructurada (preentrega 2) RAG con permisos y búsqueda híbrida (preentrega 3) y agente supervisado con LangGraph, MCP y aprobación humana (preentrega 4, más abajo).
+Motor LLM del proyecto **Kiosco y buffet escolar** (Coderhouse, Forward Deployed Engineer): motor base con validación estructurada (preentrega 2) RAG con permisos y búsqueda híbrida (preentrega 3) agente supervisado con LangGraph, MCP y aprobación humana (preentrega 4) e integración con el sistema del cliente: legacy con OAuth2, adaptador de datos sucios y canal WhatsApp con webhook firmado (preentrega 5, más abajo).
 
 La dueña carga la lista de precios de un proveedor, que puede llegar como texto, CSV, Excel, PDF o imagen. El motor lee cada línea, la empareja con el catálogo del kiosco y devuelve:
 
@@ -136,6 +136,58 @@ decide qué pide aprobación leyendo esas anotaciones. `user_id` y `approved_by`
 completa el agente desde la sesión y desde la decisión humana, y el servidor rechaza toda escritura sin la
 aprobación de la dueña. Los costos y márgenes solo salen para el rol `owner`.
 
+## PE5: integración con el sistema del cliente
+
+El agente deja de leer SQLite directo: habla con un **sistema legacy simulado** (API FastAPI, como el programa de
+gestión de mostrador del kiosco) protegido con **OAuth2** y recibe mensajes por un **webhook con el formato de
+WhatsApp Business**. Ignacio y Mabel le escriben por WhatsApp; Mabel aprueba o rechaza las escrituras desde el mismo
+chat ("SI A1" / "NO A1 motivo").
+
+```
+WhatsApp -> POST /webhook (firma HMAC, 5 min, idempotencia) -> cola -> agente (PE4) -> MCP (mismo contrato)
+         -> kiosk_service (RBAC por usuario) -> legacy_adapter (OAuth2 + reintentos + limpieza) -> legacy_api
+         <- respuesta por la API de envío (en desarrollo, whatsapp_mock)
+```
+
+```bash
+# tres servicios (cada uno en su terminal)
+uvicorn legacy_api:app --app-dir src --port 8001      # sistema legacy + /token
+uvicorn whatsapp_mock:app --app-dir src --port 8002   # API de envío de WhatsApp de prueba
+uvicorn channel_app:app --app-dir src --port 8000     # webhook + cola + agente
+
+python -m pytest tests -v                             # 56 pruebas (27 de la PE5), sin API key ni red
+python src/run_channel_demo.py                        # levanta los 3 servicios y corre 9 escenarios (API real)
+MODEL=claude-haiku-5-5 python src/run_channel_demo.py
+python src/run_channel_demo.py summary results/channel_demo_*.csv   # promedios y KPI recalculados desde los CSV
+```
+
+Con la PE5, `agent.py chat` y `run_conversations.py` también necesitan el legacy levantado (puerto 8001).
+
+**Piezas**
+
+| archivo | qué hace |
+|---|---|
+| `src/legacy_api.py` | Legacy simulado. `POST /token` (credenciales de cliente, JWT de 15 min con `aud`), `GET /api/v1/items` (paginado), `GET /api/v1/suppliers`, `PUT /api/v1/items/{code}/price` y `POST /api/v1/purchase-orders` (scope `kiosk:write`), `PUT /api/v1/items/{code}/cost` (`kiosk:cost.write`, negado al agente). 120 pedidos/min por cliente (429 + `Retry-After`). Caído si existe `data/legacy_outage.flag` (503). |
+| `src/legacy_adapter.py` | Capa anticorrupción: 8 tipos de suciedad -> modelos Pydantic (`Item`, `Supplier`, `PriceChange`, `Order`). Pide el scope mínimo por operación, cachea el token, reintenta 3 veces con espera exponencial y levanta `LegacyUnavailable` con un mensaje para el usuario. |
+| `src/kiosk_service.py` | Reglas de negocio y RBAC del usuario final (antes en `kiosk_db.py`): el vendedor no ve costos ni margen, toda escritura exige `approved_by` = dueña. Devuelve los mismos diccionarios que en la PE4. |
+| `src/mcp_server.py` | Mismas 4 herramientas, mismos parámetros y anotaciones (`tests/fixtures/mcp_contract_pe4.json`); ahora llama a `kiosk_service`. |
+| `src/channel_app.py` | `POST /webhook`: firma `X-Hub-Signature-256` sobre los bytes crudos (401), evento de más de 5 min (401), `wamid` repetido no se reprocesa, responde 200 y encola; un hilo trabajador corre el agente. `GET /webhook`: verificación de Meta. Aprobaciones con código por WhatsApp. |
+| `src/whatsapp.py`, `src/whatsapp_mock.py` | Formato de WhatsApp Cloud API (entrada y envío) y servidor de envío de prueba. |
+| `tests/test_integration.py` | Firma inválida, evento vencido, repetido, 8 suciedades, scope insuficiente (403), sistema caído y más. |
+
+**Datos sucios que normaliza el adaptador:** montos como texto (`"1.234,50"`, `"$ 1.310"`), fechas en varios
+formatos (`"05/11/2026"`, `"2026-11-05"`, `"20261105"`), nulos (`""`, `"N/D"`, `"-"`, `null`), mayúsculas y espacios
+inconsistentes, cantidades con unidad (`"25 u."`, `"x40"`, `"12,0"`), banderas (`"S"`, `"1"`, `"si"`), nombres de
+proveedor (`"Bebidas del Sur S.A."` -> `bebidas_sur`) y códigos (`" p001 "` -> `P001`).
+
+**Permiso negado a propósito:** el cliente `kiosk-agent` no puede pedir `kiosk:cost.write`. Los costos los carga la
+dueña desde su backoffice; si el agente alucina o lo engañan para "corregir un costo", el servidor de autorización
+ni siquiera emite el token.
+
+**Hallazgo de la PE4 corregido:** cuando Mabel rechaza un pedido de Ignacio, su comentario solo le llega al modelo (y
+a Ignacio) si no menciona costos, márgenes, porcentajes o condiciones de compra (`agent.comment_for`). El
+comentario completo queda guardado para la auditoría.
+
 ## Estructura
 
 El código y los nombres de archivos están en inglés; comentarios y documentación, en castellano. `src/motor.py` conserva el nombre que pide la consigna.
@@ -159,6 +211,9 @@ src/agent.py, src/mcp_server.py, src/mcp_client_demo.py, src/kiosk_db.py, src/ru
 src/prompts/agent_system.txt   # PE4
 docs/agent_graph.md            # grafo del agente en Mermaid
 tests/test_agent.py            # aprobada, rechazada, límite de pasos, persistencia y permisos (sin API key)
+src/legacy_api.py, src/legacy_adapter.py, src/kiosk_service.py, src/channel_app.py, src/whatsapp.py,
+src/whatsapp_mock.py, src/run_channel_demo.py   # PE5
+tests/test_integration.py, tests/fixtures/mcp_contract_pe4.json                    # PE5
 ```
 
 ## Contrato de datos
