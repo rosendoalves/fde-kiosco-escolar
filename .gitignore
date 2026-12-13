@@ -6,3 +6,6 @@ __pycache__/
 # Listas y catálogos reales del negocio: nunca al repo (solo data/sample, que es ficticio)
 data/real/
 .chroma/
+# PE4: base del sistema simulado (se regenera con src/kiosk_db.py reset) y checkpoints del agente
+data/kiosk.db
+.agent_state/

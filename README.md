@@ -1,6 +1,6 @@
 # fde-kiosco-escolar
 
-Motor LLM del proyecto **Kiosco y buffet escolar** (Coderhouse, Forward Deployed Engineer): motor base con validación estructurada (preentrega 2) y RAG con permisos y búsqueda híbrida (preentrega 3, más abajo).
+Motor LLM del proyecto **Kiosco y buffet escolar** (Coderhouse, Forward Deployed Engineer): motor base con validación estructurada (preentrega 2) RAG con permisos y búsqueda híbrida (preentrega 3) y agente supervisado con LangGraph, MCP y aprobación humana (preentrega 4, más abajo).
 
 La dueña carga la lista de precios de un proveedor, que puede llegar como texto, CSV, Excel, PDF o imagen. El motor lee cada línea, la empareja con el catálogo del kiosco y devuelve:
 
@@ -86,6 +86,56 @@ condiciones de Bebidas del Sur con las de Golosinas del Norte.
 su documento, evidencia y condición de aprobación), `data/hybrid_demo.json`, `data/users.json`,
 `data/suppliers.json`, `results/rag_*.csv`.
 
+## PE4: agente supervisado con LangGraph, MCP y aprobación humana
+
+El agente recibe una consulta de Mabel (dueña) o de Ignacio (vendedor), **decide** si busca en los documentos
+(el RAG de la PE3), consulta el sistema del kiosco o ejecuta una acción, y **antes de cualquier escritura se
+pausa** hasta que la dueña apruebe o rechace. Cierra contando qué hizo o por qué no lo hizo.
+
+```bash
+python src/kiosk_db.py reset                  # sistema del cliente simulado: data/kiosk.db (SQLite, datos ficticios)
+python src/mcp_client_demo.py                 # lista las herramientas del servidor MCP y llama a una
+python src/agent.py graph                     # exporta el grafo en Mermaid a docs/agent_graph.md
+
+python src/agent.py chat --user ignacio --thread t1 "¿Cuántas Coca nos quedan y a cuánto se venden?"
+python src/agent.py chat --user ignacio --thread t2 "Armá la orden de compra para Bebidas del Sur"   # se pausa
+python src/agent.py state --thread t2         # otro proceso: el estado quedó guardado con la acción pendiente
+python src/agent.py resume --thread t2 --approve --approver mabel          # o --reject --comment "motivo"
+
+python src/run_conversations.py               # las 5 conversaciones de ejemplo con su traza (API real)
+python -m unittest tests.test_agent -v        # 9 pruebas offline: aprobada, rechazada, límite, persistencia, permisos
+```
+
+**Grafo** (`src/agent.py`, diagrama en `docs/agent_graph.md`): nodos `decide`, `execute_tool`,
+`request_approval` y `respond`. Estado `AgentState` con `messages`, `user`, `steps`, `max_steps` y
+`pending_approval` (más la traza, las acciones del turno y las métricas). `decide` llama al modelo con las
+herramientas (una por paso) y elige el camino: lectura → `execute_tool` → `decide`; escritura →
+`request_approval`; respuesta, error o `steps == max_steps` → `respond`. El límite es configurable
+(`--max-steps` o `AGENT_MAX_STEPS`, 6 por defecto) y al alcanzarlo el agente termina con un mensaje claro.
+
+**Aprobación humana.** `request_approval` llama a `interrupt()` con la acción, los parámetros y un resumen armado
+con datos del sistema (precio y margen actual y nuevo, o productos y bultos de la orden). El grafo sigue solo con
+`Command(resume={"approved", "approver", "comment"})`: aprobada → `execute_tool`; rechazada → vuelve a `decide`
+con un `tool_result` de error ("NO se ejecutó") para que el modelo se lo cuente al usuario. Solo un usuario con
+rol `owner` puede aprobar.
+
+**Estado persistente.** Checkpointer `SqliteSaver` en `.agent_state/checkpoints.sqlite`: una conversación pausada
+se retoma desde otro proceso con el mismo `thread_id` (`agent.py state` / `agent.py resume`).
+
+**Servidor MCP propio** (`src/mcp_server.py`, `kiosk-system`, transporte stdio) sobre `src/kiosk_db.py`:
+
+| herramienta | tipo | parámetros |
+|---|---|---|
+| `get_products` | lectura | `query` (texto o código P000), `supplier` (enum) |
+| `get_restock_suggestion` | lectura | `supplier` (enum) |
+| `update_sale_price` | escritura | `product_id` (patrón `P000`), `new_price` (> 0), `reason` (5 a 200) |
+| `create_purchase_order` | escritura | `supplier` (enum), `items` [{`product_id`, `bulks` 1 a 50}], `note` |
+
+Las de lectura llevan la anotación MCP `readOnlyHint=true` y las de escritura `destructiveHint=true`: el agente
+decide qué pide aprobación leyendo esas anotaciones. `user_id` y `approved_by` no se le muestran al modelo: los
+completa el agente desde la sesión y desde la decisión humana, y el servidor rechaza toda escritura sin la
+aprobación de la dueña. Los costos y márgenes solo salen para el rol `owner`.
+
 ## Estructura
 
 El código y los nombres de archivos están en inglés; comentarios y documentación, en castellano. `src/motor.py` conserva el nombre que pide la consigna.
@@ -105,6 +155,10 @@ results/          # CSV de cada corrida de evaluate.py y evaluate_rag.py
 src/rag.py, src/rag_contract.py, src/chunking.py, src/evaluate_rag.py, src/prompts/rag_*.txt   # PE3
 knowledge_base/   # documentos FICTICIOS del negocio con metadatos de rol, proveedor y vigencia
 tests/test_rag.py # permisos por rol y por proveedor, fuentes y requires_human
+src/agent.py, src/mcp_server.py, src/mcp_client_demo.py, src/kiosk_db.py, src/run_conversations.py,
+src/prompts/agent_system.txt   # PE4
+docs/agent_graph.md            # grafo del agente en Mermaid
+tests/test_agent.py            # aprobada, rechazada, límite de pasos, persistencia y permisos (sin API key)
 ```
 
 ## Contrato de datos
