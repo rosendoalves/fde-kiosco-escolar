@@ -12,7 +12,7 @@ reproducible; con `python src/agent.py resume` se toman a mano. Antes de correr 
 Uso:
     python src/run_conversations.py                 # las 5
     python src/run_conversations.py --only 3 4      # algunas
-Salida: results/agent_conversations_<fecha>.json y .csv
+Salida: results/agent_conversations_<modelo>_<fecha>.json y .csv
 """
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def main() -> None:
     rows = [run_one(graph, c, stamp) for c in convs]
 
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"agent_conversations_{stamp}"
+    out = RESULTS / f"agent_conversations_{agent.MODEL}_{stamp}"
     out.with_suffix(".json").write_text(json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     cols = ["id", "kind", "user", "status", "steps", "max_steps", "input_tokens", "output_tokens", "cost_usd",
             "llm_ms", "total_ms"]
