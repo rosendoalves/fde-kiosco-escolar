@@ -30,6 +30,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -236,28 +237,52 @@ def _last_tool_use(state: AgentState) -> dict:
     raise RuntimeError("el último mensaje no tiene tool_use")
 
 
-def _describe_action(rt: Runtime, name: str, args: dict) -> str:
-    """Texto que ve la dueña en la pausa: qué se va a hacer y con qué parámetros, con datos del sistema."""
+def _ars(x: float) -> str:
+    """$ en formato argentino: 1000 -> '1.000'."""
+    return f"{x:,.0f}".replace(",", ".")
+
+
+def _describe_action(rt: Runtime, name: str, args: dict) -> tuple[str, str]:
+    """Dos textos de la acción pendiente: el de la dueña (con costo y margen, para decidir) y uno público para quien
+    la pidió, sin datos de costo (PE5: el vendedor recibe por WhatsApp solo este último)."""
     owner = "mabel"
     if name == "update_sale_price":
         ok, data = rt.bridge.call("get_products", {"user_id": owner, "query": args.get("product_id", "")})
-        p = data["products"][0] if ok and data.get("products") else None
+        p = data["products"][0] if ok and isinstance(data, dict) and data.get("products") else None
         if p:
             margin = (args["new_price"] / p["cost"] - 1) * 100
-            return (f"Cambiar el precio de venta de {p['product_id']} {p['name']}: $ {p['sale_price']:,.0f} -> "
-                    f"$ {args['new_price']:,.0f} (costo $ {p['cost']:,.0f}, margen {p['margin_pct']}% -> "
-                    f"{margin:.1f}%). Motivo: {args.get('reason', '')}")
-        return f"Cambiar el precio de venta de {args.get('product_id')} a $ {args.get('new_price')}"
+            public = (f"Cambiar el precio de venta de {p['product_id']} {p['name']}: $ {_ars(p['sale_price'])} -> "
+                      f"$ {_ars(args['new_price'])}")
+            return (f"{public} (costo $ {_ars(p['cost'])}, margen {p['margin_pct']}% -> {margin:.1f}%). "
+                    f"Motivo: {args.get('reason', '')}", public)
+        text = f"Cambiar el precio de venta de {args.get('product_id')} a $ {args.get('new_price')}"
+        return text, text
     if name == "create_purchase_order":
         ok, data = rt.bridge.call("get_products", {"user_id": owner, "supplier": args.get("supplier", "")})
-        by_id = {p["product_id"]: p for p in data.get("products", [])} if ok else {}
-        lines, total = [], 0.0
+        by_id = {p["product_id"]: p for p in data.get("products", [])} if ok and isinstance(data, dict) else {}
+        lines = []
         for it in args.get("items", []):
             p = by_id.get(it.get("product_id"))
             lines.append(f"{it.get('product_id')} {p['name'] if p else '(desconocido)'} x {it.get('bulks')} bultos")
-        return f"Crear orden de compra a {args.get('supplier')}: " + "; ".join(lines) + (
-            f". Nota: {args['note']}" if args.get("note") else "")
-    return f"{name} {json.dumps(args, ensure_ascii=False)}"
+        public = f"Crear orden de compra a {args.get('supplier')}: " + "; ".join(lines)
+        return public + (f". Nota: {args['note']}" if args.get("note") else ""), public
+    text = f"{name} {json.dumps(args, ensure_ascii=False)}"
+    return text, text
+
+
+# Lo que el vendedor no puede ver tampoco puede llegarle dentro del comentario de un rechazo (hallazgo de la PE4:
+# "el precio sale del costo + 45 %" le llegaba tal cual a Ignacio).
+RESTRICTED_COMMENT = re.compile(
+    r"\d+([.,]\d+)?\s*%|porcentaje|cost[oe]|margen|markup|ganancia|utilidad|rentab|bonific|descuento|"
+    r"precio de compra|condici[oó]n(es)? (comercial|de compra)|punto de equilibrio|equilibrio", re.IGNORECASE)
+
+
+def comment_for(role: str, comment: str) -> str:
+    """Comentario de la dueña que puede ver quien pidió la acción: completo para la dueña; para el vendedor, nada
+    si menciona costos, márgenes, porcentajes o condiciones de compra."""
+    if role == "owner" or not comment:
+        return comment
+    return "" if RESTRICTED_COMMENT.search(comment) else comment
 
 
 # ----------------------------------------------------------------------------------- grafo --
@@ -294,9 +319,9 @@ def build_graph(rt: Runtime, checkpointer=None):
         if resp.stop_reason == "tool_use" and tool_uses:
             tu = tool_uses[0]
             if tu["name"] in rt.write_tools:
+                summary, public = _describe_action(rt, tu["name"], tu["input"])
                 pending = {"tool_use_id": tu["id"], "tool": tu["name"], "params": tu["input"],
-                           "requested_by": state["user"]["id"],
-                           "summary": _describe_action(rt, tu["name"], tu["input"])}
+                           "requested_by": state["user"]["id"], "summary": summary, "summary_public": public}
                 return {**metrics, "messages": state["messages"] + [assistant], "route": "request_approval",
                         "pending_approval": pending,
                         "trace": state["trace"] + [{"step": step, "node": "decide", "ms": ms,
@@ -349,6 +374,7 @@ def build_graph(rt: Runtime, checkpointer=None):
         # Pausa: el grafo se detiene acá y el checkpointer guarda el estado. Sigue cuando alguien llama a
         # graph.invoke(Command(resume={...}), config) con el mismo thread_id, aunque sea otro proceso.
         raw = interrupt({"action": pending["tool"], "params": pending["params"], "summary": pending["summary"],
+                         "summary_public": pending.get("summary_public", pending["summary"]),
                          "requested_by": pending["requested_by"]})
         try:
             d = ApprovalDecision.model_validate(raw)
@@ -365,13 +391,22 @@ def build_graph(rt: Runtime, checkpointer=None):
                                      "comment": d.comment},
                 "trace": state["trace"] + [{"step": state["steps"], "node": "request_approval",
                                             "detail": f"APROBADA por {who}" + (f" ({d.comment})" if d.comment else "")}]})
+        # El modelo solo recibe el comentario que puede ver quien pidió la acción: si no lo recibe, no lo puede filtrar.
+        shared = comment_for(state["user"]["role"], d.comment)
+        if shared:
+            reason = f"Motivo: {shared}."
+        elif d.comment:
+            reason = "El motivo es interno de la dueña: no lo inventes ni lo deduzcas; sugerí consultarlo con ella."
+        else:
+            reason = "Motivo: sin comentario."
         result = {"type": "tool_result", "tool_use_id": pending["tool_use_id"], "is_error": True,
-                  "content": f"La acción NO se ejecutó: {who} la rechazó. Motivo: {d.comment or 'sin comentario'}."}
+                  "content": f"La acción NO se ejecutó: {who} la rechazó. {reason}"}
         return Command(goto="decide", update={
             "messages": state["messages"] + [{"role": "user", "content": [result]}],
             "pending_approval": None,
             "actions": state["actions"] + [{"tool": pending["tool"], "params": pending["params"], "status": "rejected",
-                                            "rejected_by": d.approver, "comment": d.comment}],
+                                            "rejected_by": d.approver, "comment": d.comment,
+                                            "comment_shared": shared}],
             "trace": state["trace"] + [{"step": state["steps"], "node": "request_approval",
                                         "detail": f"RECHAZADA por {who}" + (f" ({d.comment})" if d.comment else "")}]})
 
@@ -391,7 +426,8 @@ def build_graph(rt: Runtime, checkpointer=None):
                 if a["status"] == "executed":
                     lines.append(f"- EJECUTADA: {a['tool']} (aprobó {a['approved_by']})")
                 elif a["status"] == "rejected":
-                    lines.append(f"- NO EJECUTADA: {a['tool']} (rechazó {a['rejected_by']}: {a['comment'] or 'sin motivo'})")
+                    shown = a.get("comment_shared", a["comment"]) or ("motivo interno" if a["comment"] else "sin motivo")
+                    lines.append(f"- NO EJECUTADA: {a['tool']} (rechazó {a['rejected_by']}: {shown})")
                 else:
                     lines.append(f"- FALLÓ: {a['tool']} ({_short(a['result'], 120)})")
             answer += "\n\nAcciones de esta consulta:\n" + "\n".join(lines)

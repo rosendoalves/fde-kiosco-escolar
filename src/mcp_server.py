@@ -1,6 +1,8 @@
 """Servidor MCP propio del kiosco (PE4): la puerta del agente al sistema del cliente simulado.
 
-Expone 4 herramientas con parámetros tipados sobre la base SQLite de src/kiosk_db.py:
+Expone 4 herramientas con parámetros tipados. Desde la PE5 no lee la base directo: llama a src/kiosk_service.py,
+que habla con el sistema legacy (API con OAuth2) a través del adaptador src/legacy_adapter.py. Las herramientas,
+sus parámetros y sus respuestas son las mismas que en la PE4 (tests/fixtures/mcp_contract_pe4.json):
 
   lectura   get_products            productos con stock, rotación y precio de venta (costos solo dueña)
   lectura   get_restock_suggestion  pedido sugerido para un proveedor según stock objetivo
@@ -35,6 +37,7 @@ from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).parent))
 import kiosk_db  # noqa: E402
+import kiosk_service  # noqa: E402
 
 SupplierSlug = Literal["golosinas_norte", "bebidas_sur", "panificadora_la_espiga"]
 ProductId = Annotated[str, Field(pattern=r"^P\d{3}$", description="Código del producto, ej. P015.")]
@@ -85,8 +88,7 @@ def get_products(
     mínimo?". Para la dueña también devuelve costo y margen; para el vendedor esos campos no vienen.
     No modifica nada.
     """
-    with kiosk_db.session() as conn:
-        return kiosk_db.get_products(conn, user_id, query, supplier)
+    return kiosk_service.get_products(user_id, query, supplier)
 
 
 @server.tool(annotations=READ)
@@ -98,8 +100,7 @@ def get_restock_suggestion(user_id: UserId, supplier: SupplierSlug) -> dict:
     enteros. Avisa si el pedido no llega al mínimo del proveedor. Usala antes de crear una orden de compra
     para tener las cantidades. No modifica nada.
     """
-    with kiosk_db.session() as conn:
-        return kiosk_db.get_restock_suggestion(conn, user_id, supplier)
+    return kiosk_service.get_restock_suggestion(user_id, supplier)
 
 
 @server.tool(annotations=WRITE)
@@ -116,8 +117,7 @@ def update_sale_price(
     El agente pausa y pide la aprobación de la dueña antes de ejecutarla. Rechaza precios que no cubren el
     costo o cambios de más del 50 % en una sola operación.
     """
-    with kiosk_db.session() as conn:
-        return kiosk_db.update_sale_price(conn, user_id, approved_by or None, product_id, new_price, reason)
+    return kiosk_service.update_sale_price(user_id, approved_by or None, product_id, new_price, reason)
 
 
 @server.tool(annotations=WRITE)
@@ -135,9 +135,8 @@ def create_purchase_order(
     El agente pausa y pide la aprobación de la dueña antes de ejecutarla. Todos los productos tienen que ser
     de ese proveedor. Devuelve el número de orden y avisa si no llega al pedido mínimo.
     """
-    with kiosk_db.session() as conn:
-        return kiosk_db.create_purchase_order(conn, user_id, approved_by or None, supplier,
-                                              [i.model_dump() for i in items], note)
+    return kiosk_service.create_purchase_order(user_id, approved_by or None, supplier,
+                                               [i.model_dump() for i in items], note)
 
 
 if __name__ == "__main__":

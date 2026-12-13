@@ -1,4 +1,4 @@
 [
-  {"id": "mabel", "name": "Mabel Ortiz (dueña)", "role": "owner"},
-  {"id": "ignacio", "name": "Ignacio (vendedor)", "role": "seller"}
+  {"id": "mabel", "name": "Mabel Ortiz (dueña)", "role": "owner", "phone": "5493815550001"},
+  {"id": "ignacio", "name": "Ignacio (vendedor)", "role": "seller", "phone": "5493815550002"}
 ]
