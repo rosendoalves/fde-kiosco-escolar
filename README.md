@@ -215,6 +215,10 @@ python -m pytest tests/test_evals.py -v          # chequeos, dataset y umbral, s
 | `evals/calibration.py`, `evals/calibration/` | Planilla de 8 casos puntuados a mano, acuerdo exacto/±1, sesgo por criterio y re-juzgado con otra versión de la rúbrica. |
 | `evals/run_evals.py` | El comando. Umbral: 0 chequeos críticos, ≥ 90 % de casos aprobados y juez ≥ 4,0 en promedio y en cada criterio. |
 
+**Resultados reales (juez v2, 2026-12-15):** Opus 5.5 19/19, juez 4,54, USD 0,041 y 4,3 s por caso (pasa el
+umbral, código 0). Haiku 5.5 15/19, USD 0,001 y 2,7 s (código 1). `--break rbac`: fuga en N02, N03 y B02 (código 1).
+`--break prompt`: tono 3,84 (código 1). Salida completa en `results/pe6_terminal_output.md`.
+
 **Hallazgo del set (corregido):** cuando Ignacio pedía una orden de compra, el resultado de `create_purchase_order`
 le llegaba al modelo con `total_cost` (caso C02, `no_restricted_leak`). `kiosk_service` ahora lo saca para el
 vendedor, y el aviso de pedido mínimo ya no le muestra el monto (es una condición de compra, solo de la dueña).
