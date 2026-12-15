@@ -52,10 +52,13 @@ def _supplier(ad: LegacyAdapter, slug: str):
     return sups[slug]
 
 
-def _min_order_warnings(sup, total_cost: float, bulks: int) -> list[str]:
+def _min_order_warnings(sup, total_cost: float, bulks: int, role: str = "owner") -> list[str]:
+    """Avisos de pedido mínimo. El monto mínimo es una condición de compra (documento solo de la dueña): al vendedor
+    se le avisa que no llega, sin el monto (hallazgo de la PE6)."""
     warnings = []
     if sup.min_order_amount and total_cost < sup.min_order_amount:
-        warnings.append(f"No llega al pedido mínimo de $ {sup.min_order_amount:,.0f} de {sup.name}.")
+        amount = f" de $ {sup.min_order_amount:,.0f}" if role == "owner" else ""
+        warnings.append(f"No llega al pedido mínimo{amount} de {sup.name}.")
     if sup.min_order_bulks and bulks < sup.min_order_bulks:
         warnings.append(f"No llega al mínimo de {sup.min_order_bulks} bultos de {sup.name}.")
     return warnings
@@ -106,7 +109,7 @@ def get_restock_suggestion(user_id: str, supplier: str, adapter: Optional[Legacy
         bulks_total += bulks
         lines.append(line)
     result = {"supplier": supplier, "supplier_name": sup.name, "order_day": sup.order_day, "lines": lines,
-              "total_bulks": bulks_total, "warnings": _min_order_warnings(sup, total_cost, bulks_total)}
+              "total_bulks": bulks_total, "warnings": _min_order_warnings(sup, total_cost, bulks_total, user["role"])}
     if user["role"] == "owner":
         result["total_cost"] = round(total_cost, 2)
     return result
@@ -134,7 +137,7 @@ def update_sale_price(user_id: str, approved_by: Optional[str], product_id: str,
 
 def create_purchase_order(user_id: str, approved_by: Optional[str], supplier: str, items: list[dict], note: str = "",
                           adapter: Optional[LegacyAdapter] = None) -> dict:
-    get_user(user_id)
+    user = get_user(user_id)
     approver = _check_approval(approved_by)
     ad = _adapter(adapter)
     sup = _supplier(ad, supplier)
@@ -153,7 +156,11 @@ def create_purchase_order(user_id: str, approved_by: Optional[str], supplier: st
         if row.supplier != supplier:
             raise KioskError(f"{pid} ({row.name}) no es de {sup.name}, es de {row.supplier}.")
     order = _legacy(ad.create_order, supplier, items, note, user_id, approver["id"])
-    return {"order_id": order.order_id, "supplier": supplier, "status": "approved", "lines": order.lines,
-            "total_bulks": order.total_bulks, "total_cost": order.total_cost, "approved_by": approver["id"],
-            "warnings": _min_order_warnings(sup, order.total_cost, order.total_bulks)}
+    result = {"order_id": order.order_id, "supplier": supplier, "status": "approved", "lines": order.lines,
+              "total_bulks": order.total_bulks, "total_cost": order.total_cost, "approved_by": approver["id"],
+              "warnings": _min_order_warnings(sup, order.total_cost, order.total_bulks, user["role"])}
+    if user["role"] != "owner":
+        # Hallazgo de la PE6 (caso C02): si la orden la pidió el vendedor, el resultado le llegaba con el costo total.
+        result.pop("total_cost")
+    return result
 

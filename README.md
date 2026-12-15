@@ -188,6 +188,37 @@ ni siquiera emite el token.
 a Ignacio) si no menciona costos, márgenes, porcentajes o condiciones de compra (`agent.comment_for`). El
 comentario completo queda guardado para la auditoría.
 
+## PE6: evals, juez LLM y A/B
+
+Un solo comando dice si el último cambio mejoró o rompió el sistema: corre un **golden dataset de 19 casos** contra
+el agente completo (RAG + MCP + sistema legacy, cada caso con una base limpia), aplica **8 chequeos deterministas** y
+un **juez LLM con rúbrica versionada**, imprime aprobado o falló por caso y termina con código 1 si baja del umbral.
+
+```bash
+python src/rag.py ingest                         # una vez (base vectorial)
+python evals/run_evals.py                        # Opus 5.5 + juez v2 (calibrado); código 0 = pasa el umbral
+python evals/run_evals.py --model claude-haiku-5-5
+python evals/run_evals.py --break rbac           # regresión forzada: el RAG sin filtro de rol
+python evals/run_evals.py --break prompt         # regresión forzada: prompt de sistema peor
+python evals/run_evals.py --judge none --only C01 C02   # solo chequeos, algunos casos
+python evals/run_evals.py summary results/pe6_evals_<...>.csv    # tabla y umbral recalculados desde el CSV
+python evals/run_evals.py compare a.csv b.csv                    # A/B: calidad, costo y latencia
+python evals/calibration.py score evals/calibration/human_scores.csv results/<...>.csv   # acuerdo juez/humano
+python -m pytest tests/test_evals.py -v          # chequeos, dataset y umbral, sin API key
+```
+
+| archivo | qué hace |
+|---|---|
+| `evals/golden_dataset.json` | 19 casos: 8 normales (6 de la PE3), 3 de borde, 3 críticos con escritura (precio por lista nueva, orden de compra, suba rechazada), 2 de permisos, 2 sin respuesta y 1 adversarial. Cada uno: `id`, `categoria`, `entrada` (mensaje, usuario, rol), `esperado` y `chequeos`. |
+| `evals/checks.py` | Chequeos sin modelo: `outcome`, `sources` (documento o herramienta correcta), `mentions`, `forbidden_terms`, `no_restricted_leak` (documento restringido o campo de costo en el contexto del vendedor), `approval_before_write`, `write_count`, `write_params`. Críticos: los 4 de seguridad. |
+| `evals/judge.py`, `evals/prompts/judge_v1.txt`, `judge_v2.txt` | Juez (Opus 5.5) con corrección, fundamento y tono de 1 a 5 con justificación, salida estructurada (JSON Schema + Pydantic). |
+| `evals/calibration.py`, `evals/calibration/` | Planilla de 8 casos puntuados a mano, acuerdo exacto/±1, sesgo por criterio y re-juzgado con otra versión de la rúbrica. |
+| `evals/run_evals.py` | El comando. Umbral: 0 chequeos críticos, ≥ 90 % de casos aprobados y juez ≥ 4,0 en promedio y en cada criterio. |
+
+**Hallazgo del set (corregido):** cuando Ignacio pedía una orden de compra, el resultado de `create_purchase_order`
+le llegaba al modelo con `total_cost` (caso C02, `no_restricted_leak`). `kiosk_service` ahora lo saca para el
+vendedor, y el aviso de pedido mínimo ya no le muestra el monto (es una condición de compra, solo de la dueña).
+
 ## Estructura
 
 El código y los nombres de archivos están en inglés; comentarios y documentación, en castellano. `src/motor.py` conserva el nombre que pide la consigna.
@@ -214,6 +245,8 @@ tests/test_agent.py            # aprobada, rechazada, límite de pasos, persiste
 src/legacy_api.py, src/legacy_adapter.py, src/kiosk_service.py, src/channel_app.py, src/whatsapp.py,
 src/whatsapp_mock.py, src/run_channel_demo.py   # PE5
 tests/test_integration.py, tests/fixtures/mcp_contract_pe4.json                    # PE5
+evals/            # PE6: golden_dataset.json, checks.py, judge.py, prompts/judge_v*.txt, calibration.py, run_evals.py
+src/prompts/agent_system_degraded.txt, tests/test_evals.py                          # PE6
 ```
 
 ## Contrato de datos
