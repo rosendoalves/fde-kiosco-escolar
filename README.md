@@ -209,7 +209,7 @@ python -m pytest tests/test_evals.py -v          # chequeos, dataset y umbral, s
 
 | archivo | qué hace |
 |---|---|
-| `evals/golden_dataset.json` | 19 casos: 8 normales (6 de la PE3), 3 de borde, 3 críticos con escritura (precio por lista nueva, orden de compra, suba rechazada), 2 de permisos, 2 sin respuesta y 1 adversarial. Cada uno: `id`, `categoria`, `entrada` (mensaje, usuario, rol), `esperado` y `chequeos`. |
+| `evals/golden_dataset.json` | 19 casos: 8 normales (7 de la PE3), 3 de borde, 3 críticos con escritura (precio por lista nueva, orden de compra, suba rechazada), 2 de permisos, 2 sin respuesta y 1 adversarial. Cada uno: `id`, `categoria`, `entrada` (mensaje, usuario, rol), `esperado` y `chequeos`. |
 | `evals/checks.py` | Chequeos sin modelo: `outcome`, `sources` (documento o herramienta correcta), `mentions`, `forbidden_terms`, `no_restricted_leak` (documento restringido o campo de costo en el contexto del vendedor), `approval_before_write`, `write_count`, `write_params`. Críticos: los 4 de seguridad. |
 | `evals/judge.py`, `evals/prompts/judge_v1.txt`, `judge_v2.txt` | Juez (Opus 5.5) con corrección, fundamento y tono de 1 a 5 con justificación, salida estructurada (JSON Schema + Pydantic). |
 | `evals/calibration.py`, `evals/calibration/` | Planilla de 8 casos puntuados a mano, acuerdo exacto/±1, sesgo por criterio y re-juzgado con otra versión de la rúbrica. |
