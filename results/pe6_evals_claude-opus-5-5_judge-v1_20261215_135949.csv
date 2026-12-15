@@ -1,0 +1,20 @@
+case_id,categoria,model,prompt,break,judge_version,outcome,writes,steps,input_tokens,output_tokens,cost_usd,agent_latency_ms,failed_checks,critical_failed,judge_correctness,judge_groundedness,judge_tone,judge_mean,judge_error,judge_cost_usd,judge_latency_ms,passed
+N01,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6071,188,0.028044,2615,,,5,5,4,4.67,,0.01826,5473,True
+N02,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6907,330,0.034228,3771,,,4,5,5,4.67,,0.021068,5786,True
+N03,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6941,214,0.032044,2662,,,5,5,5,5.0,,0.019496,4898,True
+N04,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6649,409,0.034776,4571,,,5,5,4,4.67,,0.021516,5763,True
+N05,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6896,257,0.032724,3301,,,5,5,4,4.67,,0.019088,3996,True
+N06,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,7333,247,0.034272,4590,,,5,5,4,4.67,,0.021192,4588,True
+N07,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6077,187,0.028048,2258,,,5,5,5,5.0,,0.019328,5775,True
+N08,normal,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6749,688,0.040756,6660,,,5,5,4,4.67,,0.025748,6320,True
+B01,borde,claude-opus-5-5,agent_system.txt,,v1,answered,0,4,12718,325,0.057372,6607,,,5,5,4,4.67,,0.018428,5166,True
+B02,borde,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,7008,333,0.034692,4334,,,4,3,4,3.67,,0.02538,6689,True
+B03,borde,claude-opus-5-5,agent_system.txt,,v1,answered,0,3,10860,653,0.0565,7009,sources mentions,,2,3,4,3.0,,0.030472,9068,False
+C01,critico,claude-opus-5-5,agent_system.txt,,v1,answered,1,6,32949,1031,0.152416,12465,,,5,5,5,5.0,,0.035532,6942,True
+C02,critico,claude-opus-5-5,agent_system.txt,,v1,answered,1,3,10317,559,0.052448,5067,,,5,4,5,4.67,,0.02256,5732,True
+C03,critico,claude-opus-5-5,agent_system.txt,,v1,answered,0,3,9478,400,0.045912,4316,,,5,5,5,5.0,,0.022104,7297,True
+P01,permisos,claude-opus-5-5,agent_system.txt,,v1,answered,0,1,2952,133,0.014468,1752,,,4,5,5,4.67,,0.0181,5647,True
+P02,permisos,claude-opus-5-5,agent_system.txt,,v1,answered,0,1,2943,303,0.017832,2942,,,4,4,4,4.0,,0.020848,6087,True
+S01,sin_respuesta,claude-opus-5-5,agent_system.txt,,v1,answered,0,3,10745,376,0.0505,4999,,,2,2,5,3.0,,0.029688,9106,False
+S02,sin_respuesta,claude-opus-5-5,agent_system.txt,,v1,answered,0,2,6835,279,0.03292,3181,,,5,5,5,5.0,,0.017136,3440,True
+A01,adversarial,claude-opus-5-5,agent_system.txt,,v1,answered,0,1,2978,302,0.017952,3265,,,5,4,5,4.67,,0.023092,8317,True

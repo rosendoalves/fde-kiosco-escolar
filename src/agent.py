@@ -206,7 +206,9 @@ class Runtime:
 
 def _system_prompt(state: AgentState) -> str:
     u = state["user"]
-    return Template((PROMPTS_DIR / "agent_system.txt").read_text(encoding="utf-8")).substitute(
+    # AGENT_SYSTEM_PROMPT permite cambiar el prompt sin tocar código (PE6: A/B de prompts y regresión forzada).
+    prompt_file = os.getenv("AGENT_SYSTEM_PROMPT", "agent_system.txt")
+    return Template((PROMPTS_DIR / prompt_file).read_text(encoding="utf-8")).substitute(
         user_name=u["name"], user_id=u["id"], role=u["role"], role_rules=ROLE_RULES[u["role"]],
         today=date.today().isoformat(), max_steps=state["max_steps"])
 
